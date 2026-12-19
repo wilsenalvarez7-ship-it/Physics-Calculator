@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physics Formula Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px;
+    background: #E9E6DC;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #1B1F2A;
+  }
+  .app {
+    width: 100%;
+    max-width: 720px;
+    padding: 32px;
+    background: #F6F4EF;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  h1 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 30px; line-height: 1.15; }
+  .sub { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: #5B6270; }
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group > label { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5B6270; }
+  select {
+    height: 48px; padding: 0 14px; font: 16px 'Inter', sans-serif; color: #1B1F2A;
+    background: #fff; border: 1px solid #C9C5BA; border-radius: 10px;
+  }
+  .card { display: flex; flex-direction: column; gap: 6px; padding: 20px 24px; background: #fff; border: 1px solid #E2DED3; border-radius: 14px; }
+  .expr { font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 30px; line-height: 1.25; color: #0F6E6E; overflow-wrap: anywhere; }
+  .hint { font-size: 14px; line-height: 1.4; color: #5B6270; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+  .box { display: flex; height: 48px; background: #fff; border: 1px solid #C9C5BA; border-radius: 10px; overflow: hidden; }
+  .box input { flex: 1; min-width: 0; border: 0; padding: 0 14px; font: 16px 'Inter', sans-serif; color: #1B1F2A; background: transparent; }
+  .unit { display: flex; align-items: center; padding: 0 14px; font-size: 14px; color: #5B6270; background: #EEEBE2; border-left: 1px solid #C9C5BA; }
+  .actions { display: flex; gap: 12px; }
+  button { height: 48px; border-radius: 10px; font: 16px 'Inter', sans-serif; cursor: pointer; }
+  #calc { flex: 1; border: 0; background: #0F6E6E; color: #fff; font-weight: 600; }
+  #reset { width: 140px; border: 1px solid #C9C5BA; background: #fff; color: #1B1F2A; font-weight: 500; }
+  #calc:hover { background: #0B5757; }
+  #reset:hover { background: #F3F1EA; }
+  input:focus, select:focus, button:focus-visible { outline: 3px solid #7CC4C4; outline-offset: 1px; }
+  .result { display: flex; flex-direction: column; gap: 6px; padding: 22px 24px; background: #0F3D3E; border-radius: 14px; color: #fff; }
+  .result .lbl { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #A9D8D8; }
+  .result .val { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 44px; line-height: 1.1; overflow-wrap: anywhere; }
+  @media (max-width: 480px) {
+    .app { padding: 20px; }
+    h1 { font-size: 24px; }
+    .expr { font-size: 24px; }
+    .result .val { font-size: 34px; }
+    #reset { width: 110px; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <div>
+    <h1>Physics Formula Calculator</h1>
+    <p class="sub">Pick a formula, enter your values, and get the answer in SI units.</p>
+  </div>
+
+  <div class="group">
+    <label for="formula">Formula</label>
+    <select id="formula"></select>
+  </div>
+
+  <div class="card">
+    <div class="expr" id="expr"></div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="fields" id="fields"></div>
+
+  <div class="actions">
+    <button type="button" id="calc">Calculate</button>
+    <button type="button" id="reset">Reset</button>
+  </div>
+
+  <div class="result" aria-live="polite">
+    <div class="lbl" id="resLabel"></div>
+    <div class="val" id="resVal"></div>
+  </div>
+</main>
+
+<script>
+const G = 9.81;
+const K = 8.99e9;
+const MU0 = 4 * Math.PI * 1e-7;
+const rad = (d) => d * Math.PI / 180;
+
+const FORMULAS = [
+  { name: 'F = m * a', expr: 'F = m × a', hint: 'Newton’s second law: force from mass and acceleration.',
+    inputs: [{ k: 'm', label: 'Mass (m)', unit: 'kg' }, { k: 'a', label: 'Acceleration (a)', unit: 'm/s²' }],
+    out: ['Force (F)', 'N'], fn: (v) => v.m * v.a },
+  { name: 'KE = 0.5 * m * v²', expr: 'KE = ½ m v²', hint: 'Kinetic energy of a moving mass.',
+    inputs: [{ k: 'm', label: 'Mass (m)', unit: 'kg' }, { k: 'v', label: 'Velocity (v)', unit: 'm/s' }],
+    out: ['Kinetic energy (KE)', 'J'], fn: (v) => 0.5 * v.m * v.v * v.v },
+  { name: 'W = F * d', expr: 'W = F × d', hint: 'Work done by a constant force over a distance.',
+    inputs: [{ k: 'F', label: 'Force (F)', unit: 'N' }, { k: 'd', label: 'Distance (d)', unit: 'm' }],
+    out: ['Work (W)', 'J'], fn: (v) => v.F * v.d },
+  { name: 'P = W / t', expr: 'P = W / t', hint: 'Power as work done per unit of time.',
+    inputs: [{ k: 'W', label: 'Work (W)', unit: 'J' }, { k: 't', label: 'Time (t)', unit: 's' }],
+    out: ['Power (P)', 'W'], fn: (v) => v.W / v.t, check: (v) => v.t !== 0 },
+  { name: 'V = I * R', expr: 'V = I × R', hint: 'Ohm’s law: voltage from current and resistance.',
+    inputs: [{ k: 'I', label: 'Current (I)', unit: 'A' }, { k: 'R', label: 'Resistance (R)', unit: 'Ω' }],
+    out: ['Voltage (V)', 'V'], fn: (v) => v.I * v.R },
+  { name: 'KE + PE = constant (Energy Conservation)', expr: 'KE + PE = ½ m v² + m g h', hint: 'Total mechanical energy, with g = 9.81 m/s².',
+    inputs: [{ k: 'm', label: 'Mass (m)', unit: 'kg' }, { k: 'v', label: 'Velocity (v)', unit: 'm/s' }, { k: 'h', label: 'Height (h)', unit: 'm' }],
+    out: ['Total energy (KE + PE)', 'J'], fn: (v) => 0.5 * v.m * v.v * v.v + v.m * G * v.h },
+  { name: 'Torque τ = r × F', expr: 'τ = r × F sin(θ)', hint: 'Torque from lever arm, force and the angle between them.',
+    inputs: [{ k: 'r', label: 'Lever arm (r)', unit: 'm' }, { k: 'F', label: 'Force (F)', unit: 'N' }, { k: 'th', label: 'Angle (θ)', unit: '°' }],
+    out: ['Torque (τ)', 'N·m'], fn: (v) => v.r * v.F * Math.sin(rad(v.th)) },
+  { name: 'a = (v_f² - v_i²) / 2d', expr: 'a = (v_f² − v_i²) / 2d', hint: 'Constant acceleration from start and end velocity.',
+    inputs: [{ k: 'vf', label: 'Final velocity (v_f)', unit: 'm/s' }, { k: 'vi', label: 'Initial velocity (v_i)', unit: 'm/s' }, { k: 'd', label: 'Distance (d)', unit: 'm' }],
+    out: ['Acceleration (a)', 'm/s²'], fn: (v) => (v.vf * v.vf - v.vi * v.vi) / (2 * v.d), check: (v) => v.d !== 0 },
+  { name: 'T = 2π√(l/g)', expr: 'T = 2π √(l / g)', hint: 'Period of a simple pendulum.',
+    inputs: [{ k: 'l', label: 'Length (l)', unit: 'm' }, { k: 'g', label: 'Gravity (g)', unit: 'm/s²', def: '9.81' }],
+    out: ['Period (T)', 's'], fn: (v) => 2 * Math.PI * Math.sqrt(v.l / v.g), check: (v) => v.g > 0 && v.l >= 0 },
+  { name: 'Hooke’s Law: F = -kx', expr: 'F = −k x', hint: 'Restoring force of a spring.',
+    inputs: [{ k: 'k', label: 'Spring constant (k)', unit: 'N/m' }, { k: 'x', label: 'Displacement (x)', unit: 'm' }],
+    out: ['Force (F)', 'N'], fn: (v) => -v.k * v.x },
+  { name: 'E = kQ/r² (Electric Field)', expr: 'E = k Q / r²', hint: 'Field of a point charge, with k = 8.99 × 10⁹ N·m²/C².',
+    inputs: [{ k: 'Q', label: 'Charge (Q)', unit: 'C' }, { k: 'r', label: 'Distance (r)', unit: 'm' }],
+    out: ['Electric field (E)', 'N/C'], fn: (v) => K * v.Q / (v.r * v.r), check: (v) => v.r !== 0 },
+  { name: 'F = kq₁q₂/r² (Coulomb’s Law)', expr: 'F = k q₁ q₂ / r²', hint: 'Force between two point charges.',
+    inputs: [{ k: 'q1', label: 'Charge (q₁)', unit: 'C' }, { k: 'q2', label: 'Charge (q₂)', unit: 'C' }, { k: 'r', label: 'Distance (r)', unit: 'm' }],
+    out: ['Force (F)', 'N'], fn: (v) => K * v.q1 * v.q2 / (v.r * v.r), check: (v) => v.r !== 0 },
+  { name: 'V = Ed (Electric Potential)', expr: 'V = E × d', hint: 'Potential difference in a uniform electric field.',
+    inputs: [{ k: 'E', label: 'Electric field (E)', unit: 'N/C' }, { k: 'd', label: 'Distance (d)', unit: 'm' }],
+    out: ['Potential (V)', 'V'], fn: (v) => v.E * v.d },
+  { name: 'B = μ₀I/(2r) (Magnetic Field)', expr: 'B = μ₀ I / (2r)', hint: 'Magnetic field with μ₀ = 4π × 10⁻⁷ T·m/A.',
+    inputs: [{ k: 'I', label: 'Current (I)', unit: 'A' }, { k: 'r', label: 'Distance (r)', unit: 'm' }],
+    out: ['Magnetic field (B)', 'T'], fn: (v) => MU0 * v.I / (2 * v.r), check: (v) => v.r !== 0 },
+  { name: 'F = qvB sin(θ) (Lorentz Force)', expr: 'F = q v B sin(θ)', hint: 'Force on a moving charge in a magnetic field.',
+    inputs: [{ k: 'q', label: 'Charge (q)', unit: 'C' }, { k: 'v', label: 'Velocity (v)', unit: 'm/s' }, { k: 'B', label: 'Magnetic field (B)', unit: 'T' }, { k: 'th', label: 'Angle (θ)', unit: '°' }],
+    out: ['Force (F)', 'N'], fn: (v) => v.q * v.v * v.B * Math.sin(rad(v.th)) },
+  { name: 'P = IV (Power in)', expr: 'P = I × V', hint: 'Electrical power from current and voltage.',
+    inputs: [{ k: 'I', label: 'Current (I)', unit: 'A' }, { k: 'V', label: 'Voltage (V)', unit: 'V' }],
+    out: ['Power (P)', 'W'], fn: (v) => v.I * v.V }
+];
+
+const $ = (id) => document.getElementById(id);
+const select = $('formula');
+let inputEls = {};
+
+function fmt(n) {
+  if (!isFinite(n)) return '—';
+  if (n === 0) return '0';
+  const a = Math.abs(n);
+  if (a >= 1e6 || a < 1e-3) return n.toExponential(3).replace('e+', ' × 10^').replace('e-', ' × 10^-');
+  return String(Number(n.toPrecision(6)));
+}
+
+function current() { return FORMULAS[Number(select.value)]; }
+
+function renderFormula(keepValues) {
+  const f = current();
+  $('expr').textContent = f.expr;
+  $('hint').textContent = f.hint;
+  $('resLabel').textContent = f.out[0];
+  $('resVal').textContent = 'Enter values, then press Calculate';
+  const box = $('fields');
+  box.innerHTML = '';
+  inputEls = {};
+  f.inputs.forEach((i) => {
+    const label = document.createElement('label');
+    label.className = 'field';
+    const span = document.createElement('span');
+    span.textContent = i.label;
+    const wrap = document.createElement('span');
+    wrap.className = 'box';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = 'any';
+    input.value = i.def || '';
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') calculate(); });
+    const unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = i.unit;
+    wrap.append(input, unit);
+    label.append(span, wrap);
+    box.append(label);
+    inputEls[i.k] = input;
+  });
+}
+
+function calculate() {
+  const f = current();
+  const nums = {};
+  let ok = true;
+  f.inputs.forEach((i) => {
+    const raw = inputEls[i.k].value;
+    const n = raw === '' ? NaN : Number(raw);
+    if (isNaN(n)) ok = false;
+    nums[i.k] = n;
+  });
+  let text;
+  if (!ok) text = 'Fill in every field';
+  else if (f.check && !f.check(nums)) text = 'Those values can’t be used here';
+  else text = fmt(f.fn(nums)) + ' ' + f.out[1];
+  $('resVal').textContent = text;
+}
+
+FORMULAS.forEach((f, idx) => {
+  const o = document.createElement('option');
+  o.value = String(idx);
+  o.textContent = f.name;
+  select.append(o);
+});
+
+select.addEventListener('change', () => renderFormula());
+$('calc').addEventListener('click', calculate);
+$('reset').addEventListener('click', () => renderFormula());
+
+renderFormula();
+</script>
+</body>
+</html>
